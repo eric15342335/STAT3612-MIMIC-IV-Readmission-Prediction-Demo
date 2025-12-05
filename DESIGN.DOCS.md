@@ -1,0 +1,91 @@
+# ML Pipeline
+
+- Stratified Group 5 Fold Cross Validation, unless specified otherwise
+- Dataset:
+  - Electronic Health Records (pickle file)
+    - Manual feature engineering:
+      - Temporal change features
+        - .diff().abs().mean()
+        - .diff().abs().std()
+        - .pct_change().mean()
+        - .pct_change().std()
+        - .rolling(window=3).mean().mean()
+        - .rolling(window=3).std().mean()
+      - Quantile features
+        - .quantile(0.25)
+        - .quantile(0.5)
+        - .quantile(0.75)
+      - Statistical features
+        - .mean()
+        - .std()
+        - .min()
+        - .max()
+        - .skew()
+        - .kurtosis()
+        - .sum()
+        - .median()
+        - .mode()
+        - .range() (max - min)
+        - .iqr() (interquartile range)
+        - .nunique()
+      - Domain-specific features
+        - Length of stay
+        - Sum of medications (med_cols)
+        - Sum of lab results (lab_cols)
+      - Existing features provided by the dataset
+  - Imaging data
+    - TruncatedSVD dimensionality reduction
+    - Number of AP images
+    - Number of PA images
+    - Number of total images
+  - Clinical notes
+    - Generic features
+      - Number of words
+      - Number of characters
+      - Number of punctuations (excluding deidentification placeholders "___")
+      - Number of numerics
+      - Number of words with number of characters equal to [1, 2, 3, 4, 5+]
+    - TF-IDF features
+      - ngram_range=(1, 2)
+      - max_df=0.96
+      - min_df=2
+      - TruncatedSVD to 500 components
+    - Number of prior visits
+      - Derived from `note_seq`
+      - If subject_id has note_seq 16,17,18, then for the admission with note_seq 18, number of prior visits = 2
+- Save all engineered features to a parquet file for caching
+- Feature Selection:
+  - Remove features with zero variance (VarianceThreshold)
+  - Remove features with high spearman correlation (threshold=0.99 in spearmanr)
+  - Permutation importance feature selection using LightGBM
+    - Remove all unused features (importance <= 0)
+    - Fixed hyperparameters for feature selection LightGBM:
+      - n_estimators=200
+      - subsample=0.5
+      - colsample_bytree=0.5
+      - is_unbalance=True
+      - random_state=42
+- Model: LightGBM
+  - Fixed hyperparameters:
+    - n_estimators=200
+    - max_depth=5
+    - subsample=0.9
+    - subsample_freq=1
+    - colsample_bytree=0.9
+    - is_unbalance=True
+    - random_state=42
+    - Enable handling of categorical features
+  - Hyperparameter tuning using Optuna
+    - 50 trials
+- Evaluation Metric: ROC-AUC
+- Model Interpretability:
+  - SHAP values
+  - Feature importance plot
+- Save hyperparameter tuning results and CV results to Optuna
+- Use WilcoxonPruner for fold pruning during hyperparameter tuning
+- TPESampler with multivariate=True for hyperparameter tuning
+- Reproducibility:
+  - Set random seed to 42 for all random operations
+- UI Visuals
+  - Rich progress bars with tqdm
+  - Streamlit dashboard for progress tracking and visualization
